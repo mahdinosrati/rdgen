@@ -817,7 +817,7 @@ jobs:
             SignOutput/*.msi
             SignOutput/verification.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 90
 
       - name: send file to rdgen server
         if: ${{ env.rdgen == 'true' }}

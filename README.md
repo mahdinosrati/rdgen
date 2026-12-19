@@ -107,6 +107,6 @@ The form reads this registry, so untested versions are never offered as stable.
 Failed attempts stay hidden and are recorded in `release_attempts.json` with
 a link to the run. They are not rebuilt daily unless the upstream release
 changes; after fixing compatibility, manually run the discovery workflow with
-`retry_failed` enabled. Nightly remains an explicit development option.
+`retry_failed` enabled. The panel lists the five newest approved releases. After each Windows build, GitHub Actions keeps the five most recent Windows client packages across versions, subject to artifact expiry.
 This qualification covers Windows 64-bit packaging, not live server connections
 or every operating system.

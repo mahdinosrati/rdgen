@@ -80,7 +80,7 @@ jobs:
             await save('rdgenerator/release_attempts.json', attempts, `Record RustDesk ${version} qualification`);
             if (process.env.BUILD_RESULT !== 'success') { core.notice('Build did not pass. Version remains hidden from the panel.'); return; }
             const registry = await read('rdgenerator/supported_versions.json', {stable: []});
-            registry.value.stable = [...new Set([...registry.value.stable, version])].sort((a, b) => compare(b, a));
+            registry.value.stable = [...new Set([...registry.value.stable, version])].sort((a, b) => compare(b, a)).slice(0, 5);
             await save('rdgenerator/supported_versions.json', registry, `Enable tested RustDesk ${version}`);
             // GITHUB_TOKEN commits do not trigger push workflows: deploy explicitly.
             await github.rest.actions.createWorkflowDispatch({...context.repo, workflow_id: 'pages.yml', ref: 'master'});

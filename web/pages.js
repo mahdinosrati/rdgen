@@ -167,6 +167,12 @@ async function github(path, token, method = 'GET', body) {
   return response.status === 204 ? null : response.json();
 }
 
+function pruneBuilds(store) {
+  const keys = store.index('created').getAllKeys();
+  keys.onsuccess = () => keys.result.slice(0, -5).forEach(key => store.delete(key));
+  return keys;
+}
+
 function storedBuilds(action) {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open('rdgen-encrypted-builds-v1', 1);
@@ -211,8 +217,7 @@ async function launch(input, token) {
     try {
       await storedBuilds(store => {
         store.put({...input, ref, created: Date.now()});
-        const list = store.index('created').getAllKeys();
-        list.onsuccess = () => list.result.slice(0, -10).forEach(key => store.delete(key));
+        pruneBuilds(store);
       });
     } catch { setBuildStatus('درخواست ثبت شد ولی مرورگر تنظیمات ساخت مجدد را ذخیره نکرد.'); }
     progressBox.scrollIntoView({block:'center'});
@@ -309,39 +314,41 @@ async function refreshBuilds() {
     const base = 'actions/workflows/' + workflow;
     const [info, data, saved, artifacts] = await Promise.all([
       github(base, token), github(base + '/runs?per_page=20', token),
-      storedBuilds(store => store.getAllKeys()).catch(() => []),
+      storedBuilds(pruneBuilds).catch(() => []),
       github('actions/artifacts?per_page=100', token).catch(() => null)
     ]);
     if (current !== generation) return;
     health.textContent = disabledAtDispatch || info.state !== 'active' ? disabledHelp : 'گردش‌کار فعال است. مجوز اجرا هنگام ارسال بررسی می‌شود.';
     const runs = data.workflow_runs;
-    const packages = artifacts?.artifacts.filter(item => item.name.startsWith('windows-client-')) || [];
-    const otherPackages = packages.filter(item => !item.expired && item.workflow_run && !runs.some(run => run.id === item.workflow_run.id));
-    const downloads = byId('recent-packages');
-    downloads.replaceChildren();
-    for (const item of otherPackages) {
-      const row = element('div', '');
-      row.className = 'build-row';
-      const url = 'https://github.com/' + repository + '/actions/runs/' + item.workflow_run.id;
-      row.append(link(url, item.name), element('time', new Date(item.created_at).toLocaleString('fa-IR')),
-        link(url + '/artifacts/' + item.id, 'دانلود ZIP ↓'));
-      downloads.append(row);
-    }
+    const packages = (artifacts?.artifacts || [])
+      .filter(item => !item.expired && item.workflow_run && /^windows-client-\d+$/.test(item.name))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id).slice(0, 5);
+    const recent = packages.map(item => runs.find(run => run.id === item.workflow_run.id) || {
+      id: item.workflow_run.id, display_title: item.name, created_at: item.created_at,
+      html_url: 'https://github.com/' + repository + '/actions/runs/' + item.workflow_run.id,
+      run_number: item.name.split('-').pop(), status: 'completed', conclusion: 'success'
+    });
+    const remaining = runs.filter(run => !recent.some(entry => entry.id === run.id));
+    const historyRuns = [...recent, ...remaining.slice(0, 5 - recent.length)]
+      .sort((a, b) => b.created_at.localeCompare(a.created_at));
     const selected = runs.find(r => pendingRef && r.display_title.endsWith(pendingRef));
     if (selected) {
       setBuildStatus('ساخت شمارهٔ ' + selected.run_number + ' · ' + runState(selected));
       if (selected.status === 'completed') pendingRef = '';
     }
-    const focus = runs.find(r => r.id === inspectedRun) || selected || runs.find(r => r.status !== 'completed') || runs[0];
+    const focus = historyRuns.find(r => r.id === inspectedRun) || selected || runs.find(r => r.status !== 'completed') || historyRuns[0];
     if (pendingRef || runs.some(r => r.status !== 'completed')) delay = token ? 15000 : 300000;
     const history = byId('build-history');
-    const rows = runs.map(run => {
+    const rows = historyRuns.map(run => {
       const row = element('div', '');
       row.className = 'build-row';
       const ref = run.display_title.match(/rdgen-inputs\/[a-f0-9-]{36}$/)?.[0];
       const version = run.display_title.match(/Generator ([\d.]+|nightly)/)?.[1] || '';
       row.append(link(run.html_url, '#' + run.run_number + ' · ' + version + ' ' + runState(run)),
         element('time', new Date(run.created_at).toLocaleString('fa-IR')));
+      const zip = packages.find(item => item.workflow_run.id === run.id);
+      if (zip) row.append(link(run.html_url + '/artifacts/' + zip.id, 'دانلود ZIP ↓'));
+      else if (run.conclusion === 'success') row.append(link(run.html_url + '#artifacts', 'بررسی خروجی'));
       const inspect = element('button', 'مراحل');
       inspect.type = 'button';
       inspect.onclick = () => {
@@ -351,7 +358,7 @@ async function refreshBuilds() {
         refreshBuilds();
       };
       row.append(inspect);
-      if (saved.includes(ref)) {
+      if (saved.slice(-5).includes(ref)) {
         const rebuild = element('button', 'ساخت مجدد');
         rebuild.type = 'button';
         rebuild.onclick = async () => {
@@ -368,18 +375,10 @@ async function refreshBuilds() {
       return row;
     });
     history.replaceChildren(...rows);
-    if (!runs.length) history.textContent = 'هنوز ساختی ثبت نشده است.';
+    if (!historyRuns.length) history.textContent = 'هنوز ساختی ثبت نشده است.';
     if (pendingRef && !selected && !inspectedRun) progressBox.textContent = 'در انتظار ثبت اجرا…';
     else if (focus) await renderSteps(focus, token, current, runs);
-    if (current !== generation || !runs.some(r => r.conclusion === 'success')) return;
 
-    runs.forEach((run, i) => {
-      if (run.conclusion !== 'success') return;
-      const zip = packages.find(a => a.workflow_run?.id === run.id && a.name.startsWith('windows-client-'));
-      if (zip && !zip.expired) rows[i].append(link(run.html_url + '/artifacts/' + zip.id, 'دانلود ZIP ↓'));
-      else if (zip?.expired || Date.now() - Date.parse(run.updated_at) > 604800000) rows[i].append(element('span', 'منقضی شده'));
-      else rows[i].append(link(run.html_url + '#artifacts', 'مشاهدهٔ خروجی'));
-    });
   } catch (error) {
     if (current === generation) health.textContent = error.message;
   } finally {

@@ -1,0 +1,32 @@
+name: Keep five Windows packages
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Custom Windows Client Generator", "Discover and qualify RustDesk releases"]
+    types: [completed]
+permissions:
+  actions: write
+concurrency:
+  group: retain-windows-packages
+  cancel-in-progress: false
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const {listArtifactsForRepo, deleteArtifact} = github.rest.actions;
+            const artifacts = await github.paginate(listArtifactsForRepo, {...context.repo, per_page: 100});
+            const packages = artifacts
+              .filter(a => !a.expired && /^windows-client-\d+$/.test(a.name))
+              .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+            core.info('Available Windows packages: ' + packages.length);
+            for (const artifact of packages.slice(5)) {
+              core.info('Removing ' + artifact.name + ' (' + artifact.id + ')');
+              try {
+                await deleteArtifact({...context.repo, artifact_id: artifact.id});
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+            }
