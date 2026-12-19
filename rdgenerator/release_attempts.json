@@ -15,8 +15,8 @@
     "run": "https://github.com/mahdinosrati/rdgen/actions/runs/50470454366"
   },
   "1.5.5": {
-    "result": "failure",
+    "result": "success",
     "release_updated": "2026-12-09T01:10:08Z",
-    "run": "https://github.com/mahdinosrati/rdgen/actions/runs/50453853517"
+    "run": "https://github.com/mahdinosrati/rdgen/actions/runs/50470464408"
   }
 }
