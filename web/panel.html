@@ -29,6 +29,26 @@
         <div id="incoming-demo">Your ID　 <strong>123 456 789</strong></div>
         <div id="outgoing-demo">Enter remote ID　 <b>Connect</b></div>
       </div>
+      <button type="button" id="toggle-preview" aria-pressed="false">پیش‌نمایش تیره</button>
+      <div id="brand-colors">
+        <label>رنگ اصلی<span>
+          <input type="color" aria-label="انتخاب رنگ اصلی" value="#0071FF">
+          <input form="myForm" name="themeColor" id="id_themeColor" dir="ltr" placeholder="#0071FF" pattern="#?[A-Fa-f0-9]{6}" maxlength="7" title="RRGGBB یا #RRGGBB">
+        </span></label>
+        <label>زمینهٔ روشن<span>
+          <input type="color" aria-label="انتخاب زمینهٔ روشن" value="#EFEFF2">
+          <input form="myForm" name="themeSurfaceLight" id="id_themeSurfaceLight" dir="ltr" placeholder="#EFEFF2" pattern="#?[A-Fa-f0-9]{6}" maxlength="7" title="RRGGBB یا #RRGGBB">
+        </span></label>
+        <label>زمینهٔ تیره<span>
+          <input type="color" aria-label="انتخاب زمینهٔ تیره" value="#18191E">
+          <input form="myForm" name="themeSurfaceDark" id="id_themeSurfaceDark" dir="ltr" placeholder="#18191E" pattern="#?[A-Fa-f0-9]{6}" maxlength="7" title="RRGGBB یا #RRGGBB">
+        </span></label>
+        <label>رنگ شناسه<span>
+          <input type="color" aria-label="انتخاب رنگ شناسه" value="#21790B">
+          <input form="myForm" name="themeMeColor" id="id_themeMeColor" dir="ltr" placeholder="#21790B" pattern="#?[A-Fa-f0-9]{6}" maxlength="7" title="RRGGBB یا #RRGGBB">
+        </span></label>
+      </div>
+      <button type="button" id="reset-colors">بازگشت به رنگ‌های اصلی</button>
       <output id="brand-file" dir="ltr"></output>
     </section>
     <section>

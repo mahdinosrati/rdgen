@@ -40,3 +40,15 @@ button:disabled { opacity: .5; cursor: wait; }
 #password-artifact-consent { width:auto; }
 @media(max-width:949px) { .build-tools { grid-template-columns:minmax(0,1fr); } }
 #build-history, #build-progress { max-height: 340px; overflow-y: auto; }
+
+#brand-colors { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
+#brand-colors label { font-size:14px; }
+#brand-colors span { display:flex; gap:6px; align-items:center; }
+#brand-colors input { min-width:0; margin:0; padding:6px; height:36px; border:1px solid #547783; border-radius:6px; background:#10232c; color:white; }
+#brand-colors input[type=color] { flex:0 0 42px; cursor:pointer; padding:2px; }
+#brand-colors input:invalid { border-color:#ff887a; }
+.client-window, .client-window div:first-child { background:var(--themeSurfaceLight); }
+.client-window.dark, .client-window.dark div:first-child { background:var(--themeSurfaceDark); color:#f2f5fc; }
+.client-window.dark div { background:#303642; }
+.client-window b { color:var(--themeColor); }
+#incoming-demo strong { color:var(--themeMeColor); }

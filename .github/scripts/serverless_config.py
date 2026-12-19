@@ -64,6 +64,12 @@ def prepare(data):
         'downloadLink': data.get('downloadLink') or 'https://rustdesk.com/download',
         'update_public_key': '',
     })
+    for field in ('themeColor', 'themeSurfaceLight', 'themeSurfaceDark', 'themeMeColor'):
+        color = data.get(field, '')
+        if not isinstance(color, str) or (color.strip() and not re.fullmatch(r'#?[0-9a-fA-F]{6}', color.strip())):
+            raise ValueError(f'Invalid theme color: {field}')
+        if color.strip():
+            env[field] = '#' + color.strip().lstrip('#').upper()
     for field in ('delayFix', 'xOffline', 'removeNewVersionNotif'):
         env[field] = 'true' if data.get(field, field == 'delayFix') else 'false'
     for kind in ('icon', 'logo', 'privacy'):
