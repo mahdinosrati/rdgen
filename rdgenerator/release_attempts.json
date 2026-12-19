@@ -8,5 +8,10 @@
     "result": "success",
     "release_updated": "2026-11-11T09:02:30Z",
     "run": "https://github.com/mahdinosrati/rdgen/actions/runs/43009034409"
+  },
+  "1.5.4": {
+    "result": "failure",
+    "release_updated": "2026-12-07T03:00:43Z",
+    "run": "https://github.com/mahdinosrati/rdgen/actions/runs/50453840602"
   }
 }
