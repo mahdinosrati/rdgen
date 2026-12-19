@@ -1,5 +1,5 @@
 name: Custom Windows Client Generator
-run-name: Custom Windows Client Generator
+run-name: Custom Windows Client Generator ${{ inputs.version }} ${{ inputs.config_ref }}
 on: 
   workflow_call:
     inputs:

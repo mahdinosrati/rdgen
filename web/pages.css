@@ -22,3 +22,21 @@ h1 { font-size: clamp(24px, 4vw, 38px); }
 button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: wait; }
 @media(max-width: 640px) { body { padding: 12px; } .container { grid-template-columns: minmax(0, 1fr); padding: 0; } .platform { padding: 16px 0; } }
+.build-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:24px; }
+.client-window { background:#f6f8fc; color:#223349; border-radius:10px; padding:16px; text-align:center; overflow-wrap:anywhere; }
+.client-window div { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:9px; background:white; border-radius:6px; margin:6px 0; }
+.client-window div:first-child { margin:-16px -16px 16px; background:#e1e9f4; font-size:13px; }
+.client-window [hidden] { display:none; }
+.client-window span { margin-left:auto; white-space:nowrap; }
+.client-window b { color:#1659ae; }
+#brand-icon { width:21px; height:21px; object-fit:contain; }
+#brand-logo:not([hidden]) { display:block; margin:10px auto; max-width:80%; height:58px; object-fit:contain; }
+#brand-file { display:block; overflow-wrap:anywhere; text-align:center; }
+.github-panel button[type=button]:not(#download-encrypted) { width:auto; margin:6px; padding:7px 12px; background:#234458; color:#effbff; border:1px solid #55829b; border-radius:7px; }
+.build-row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; padding:12px 0; border-top:1px solid #395463; overflow-wrap:anywhere; }
+.build-row a { margin-left:auto; }
+#build-progress { overflow-wrap:anywhere; }
+#build-progress progress { width:100%; accent-color:#43d6b1; }
+#password-artifact-consent { width:auto; }
+@media(max-width:949px) { .build-tools { grid-template-columns:minmax(0,1fr); } }
+#build-history, #build-progress { max-height: 340px; overflow-y: auto; }

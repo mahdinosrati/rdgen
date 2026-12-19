@@ -19,4 +19,30 @@
   <label><input type="checkbox" id="password-artifact-consent"> I understand that a permanent password remains extractable from the downloadable client.</label>
   <p id="build-status" role="status" aria-live="polite">Ready · No build started</p>
   <details><summary>Network values included in the build</summary><pre id="network-preview"></pre></details>
+  <div class="build-tools" dir="rtl" lang="fa">
+    <section>
+      <h3>پیش‌نمایش تقریبی کلاینت</h3>
+      <div class="client-window" dir="ltr">
+        <div><img id="brand-icon" hidden alt=""><strong id="brand-title"></strong><span>—　□　×</span></div>
+        <img id="brand-logo" hidden alt="Logo">
+        <b id="brand-name"></b>
+        <div id="incoming-demo">Your ID　 <strong>123 456 789</strong></div>
+        <div id="outgoing-demo">Enter remote ID　 <b>Connect</b></div>
+      </div>
+      <output id="brand-file" dir="ltr"></output>
+    </section>
+    <section>
+      <h3>وضعیت ساخت ویندوز</h3>
+      <p id="actions-health" role="status"></p>
+      <a href="https://github.com/mahdinosrati/rdgen/actions" target="_blank" rel="noopener">بررسی و فعال‌سازی Actions ↗</a>
+      <button type="button" id="refresh-builds">به‌روزرسانی</button>
+      <div id="build-progress" aria-live="polite"></div>
+    </section>
+  </div>
+  <details open dir="rtl" lang="fa">
+    <summary>تاریخچهٔ ساخت</summary>
+    <p>برای ساخت مجدد، تنظیمات رمزگذاری‌شدهٔ ۱۰ درخواست اخیر این مرورگر ذخیره می‌شود. دانلود ZIP شامل EXE و MSI تا ۷ روز با ورود به GitHub در دسترس است.</p>
+    <button type="button" id="forget-builds">حذف تنظیمات ذخیره‌شده از این مرورگر</button>
+    <div id="recent-packages"></div><div id="build-history"></div>
+  </details>
 </section>

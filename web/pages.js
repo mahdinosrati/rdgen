@@ -3,8 +3,8 @@ const repository = 'mahdinosrati/rdgen';
 const workflow = 'generator-windows.yml';
 const builderForm = document.getElementById('myForm');
 const buildStatus = document.getElementById('build-status');
-const actionsLink = document.getElementById('actions-link');
-function status(message) {
+
+function setBuildStatus(message) {
   buildStatus.textContent = message;
   const nearby = document.getElementById('generate-status');
   if (nearby) nearby.textContent = message;
@@ -62,25 +62,12 @@ async function buildConfig() {
 builderForm.addEventListener('submit', async event => {
   event.preventDefault();
   const button = builderForm.querySelector('button[type="submit"]');
-  let uploadRef = null;
-  let dispatchStarted = false;
   const tokenField = document.getElementById('github-token');
   const token = tokenField.value.trim();
-  async function github(path, method = 'GET', body) {
-    const response = await fetch(`https://api.github.com/repos/${repository}/${path}`, {
-      method, headers: {Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
-      body: body === undefined ? undefined : JSON.stringify(body)
-    });
-    if (!response.ok) {
-      const detail = await response.json().catch(() => ({}));
-      throw new Error(`GitHub ${response.status} (${method} ${path}): ${detail.message || 'Request failed'}. Token needs Actions and Contents read/write permission.`);
-    }
-    return response.status === 204 ? null : response.json();
-  }
   try {
     const {config, json} = await buildConfig();
     if (!token) {
-      status('برای شروع ساخت، توکن GitHub با دسترسی نوشتن Actions و Contents را وارد کنید. ورود به حساب GitHub به‌تنهایی به این صفحه دسترسی ساخت نمی‌دهد.');
+      setBuildStatus('برای شروع ساخت، توکن GitHub با دسترسی نوشتن Actions و Contents را وارد کنید. ورود به حساب GitHub به‌تنهایی به این صفحه دسترسی ساخت نمی‌دهد.');
       tokenField.closest('details').open = true;
       tokenField.scrollIntoView({behavior: 'smooth', block: 'center'});
       tokenField.focus();
@@ -88,22 +75,10 @@ builderForm.addEventListener('submit', async event => {
     }
     if (config.permanentPassword && !document.getElementById('password-artifact-consent').checked) throw new Error('رمز دائمی داخل فایل اجرایی قرار می‌گیرد و خوانندگان مخزن می‌توانند آن را استخراج کنند. رمز را حذف کنید یا تأیید مربوط به رمز را در بخش GitHub فعال کنید.');
     button.disabled = true;
-    status('Encrypting configuration and images…');
+    setBuildStatus('Encrypting configuration and images…');
     const envelope = await encryptConfig(json);
-    const head = await github('git/ref/heads/master');
-    uploadRef = `rdgen-inputs/${crypto.randomUUID()}`;
-    await github('git/refs', 'POST', {ref: `refs/heads/${uploadRef}`, sha: head.object.sha});
-    status('Uploading encrypted configuration and images…');
-    await github('contents/.rdgen-inputs/payload.json', 'PUT', {message: 'Temporary encrypted build input', branch: uploadRef, content: toBase64(new TextEncoder().encode(JSON.stringify(envelope)))});
-    status('Starting GitHub Actions build…');
-    dispatchStarted = true;
-    await github(`actions/workflows/${workflow}/dispatches`, 'POST', {ref: 'master', inputs: {version: config.version, config_ref: uploadRef, config_json: '', app_version: config.app_version || '', zip_url: ''}});
-    status('ساخت شروع شد. برای مشاهدهٔ پیشرفت و دریافت خروجی، Open GitHub Actions را باز کنید.');
-    actionsLink.focus();
-  } catch (error) {
-    if (uploadRef && !dispatchStarted) await github(`git/refs/heads/${uploadRef}`, 'DELETE').catch(() => {});
-    status(error.message + (dispatchStarted ? ' Check GitHub Actions before retrying.' : ''));
-  }
+    await launch({envelope, version: config.version, appVersion: config.app_version || '', password: Boolean(config.permanentPassword)}, token);
+  } catch (error) { setBuildStatus(error.message); }
   finally { button.disabled = false; }
 });
 document.getElementById('download-encrypted').addEventListener('click', async event => {
@@ -113,7 +88,7 @@ document.getElementById('download-encrypted').addEventListener('click', async ev
     const {config, json} = await buildConfig();
     if (config.permanentPassword && !document.getElementById('password-artifact-consent').checked) throw new Error('Confirm the permanent password notice before generating a public client.');
     button.disabled = true;
-    status('Encrypting configuration and images…');
+    setBuildStatus('Encrypting configuration and images…');
     const envelope = await encryptConfig(json);
     envelope.build_version = config.version;
     envelope.app_version = config.app_version || '';
@@ -124,10 +99,280 @@ document.getElementById('download-encrypted').addEventListener('click', async ev
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
     document.getElementById('upload-instructions').hidden = false;
-    status('فایل payload.json آماده شد. روی Upload to GitHub بزنید، همین فایل را انتخاب کنید و Commit changes را روی master انجام دهید. ساخت خودکار شروع می‌شود؛ توکن لازم نیست.');
+    setBuildStatus('فایل payload.json آماده شد. روی Upload to GitHub بزنید، همین فایل را انتخاب کنید و Commit changes را روی master انجام دهید. ساخت خودکار شروع می‌شود؛ توکن لازم نیست.');
     document.getElementById('upload-link').focus();
-  } catch (error) { status(error.message); }
+  } catch (error) { setBuildStatus(error.message); }
   finally { button.disabled = false; }
 });
 builderForm.addEventListener('input', networkPreview);
 networkPreview();
+
+const byId = id => document.getElementById(id);
+const getToken = () => byId('github-token').value.trim();
+const health = byId('actions-health');
+const progressBox = byId('build-progress');
+const disabledHelp = 'اجرای Actions غیرفعال است. صفحهٔ Actions را باز کنید و در صورت نمایش پیام فورک، Re-enable را بزنید.';
+let disabledAtDispatch = false;
+const openSteps = new Set();
+let sending = false;
+let refreshTimer;
+let generation = 0;
+let inspectedRun;
+let pendingRef = '';
+
+function renderClient() {
+  const name = byId('id_appname').value.trim().replace(/\s+/g, '').replace(/_/g, '-') || 'RustDesk';
+  byId('brand-title').textContent = byId('brand-name').textContent = name;
+  byId('brand-file').textContent = (byId('id_exename').value || 'rustdesk') + '.exe · ' + byId('id_version').value;
+  for (const kind of ['icon', 'logo']) {
+    const src = byId(kind + '-preview').querySelector('img')?.src || '';
+    const image = byId('brand-' + kind);
+    image.hidden = !src.startsWith('data:image/png;base64,');
+    if (!image.hidden && image.src !== src) image.src = src;
+  }
+  const direction = builderForm.elements.namedItem('direction')?.value;
+  byId('incoming-demo').hidden = direction === 'outgoing';
+  byId('outgoing-demo').hidden = direction === 'incoming';
+}
+
+function requestError(code, message) {
+  if (/actions (has been|is) disabled/i.test(message)) {
+    disabledAtDispatch = true;
+    health.textContent = disabledHelp;
+    return disabledHelp;
+  }
+  if (code === 401) return 'توکن نامعتبر یا منقضی شده است. توکن تازه وارد کنید.';
+  if (/rate limit/i.test(message)) return 'سقف درخواست‌های GitHub پر شده است. کمی بعد دوباره تلاش کنید.';
+  if (code === 403 || code === 404) return 'دسترسی مخزن را بررسی کنید. برای ساخت، مجوز خواندن و نوشتن Actions و Contents لازم است.';
+  if (code === 422) return 'GitHub ورودی را نپذیرفت. نسخه و وضعیت گردش‌کار را بررسی کنید.';
+  return 'خطای GitHub (' + code + ')؛ کمی بعد دوباره تلاش کنید.';
+}
+
+async function github(path, token, method = 'GET', body) {
+  const headers = {Accept: 'application/vnd.github+json'};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (body) headers['Content-Type'] = 'application/json';
+  let response;
+  try {
+    response = await fetch('https://api.github.com/repos/' + repository + '/' + path, {
+      method, headers, body: JSON.stringify(body), cache: 'no-store'
+    });
+  } catch {
+    throw new Error('ارتباط با GitHub قطع شد. پیش از تلاش مجدد، تاریخچه را بررسی کنید.');
+  }
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(requestError(response.status, detail.message || '')), {code: response.status});
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+function storedBuilds(action) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('rdgen-encrypted-builds-v1', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('builds', {keyPath: 'ref'}).createIndex('created', 'created');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction('builds', 'readwrite');
+      const result = action(tx.objectStore('builds'));
+      tx.oncomplete = () => resolve(result?.result);
+      tx.onabort = () => reject(tx.error);
+      db.close();
+    };
+  });
+}
+
+async function launch(input, token) {
+  if (sending) return;
+  if (!token) throw new Error('توکن GitHub را وارد کنید.');
+  if (input.password && !byId('password-artifact-consent').checked) throw new Error('برای ساخت مجدد، وجود رمز دائمی در خروجی را تأیید کنید.');
+  sending = true;
+  const ref = 'rdgen-inputs/' + crypto.randomUUID();
+  let created = false;
+  let dispatching = false;
+  try {
+    const info = await github('actions/workflows/' + workflow, token);
+    if (info.state !== 'active') throw new Error(disabledHelp);
+    const head = await github('git/ref/heads/master', token);
+    await github('git/refs', token, 'POST', {ref: 'refs/heads/' + ref, sha: head.object.sha});
+    created = true;
+    setBuildStatus('در حال ارسال تنظیمات رمزگذاری‌شده…');
+    const content = toBase64(new TextEncoder().encode(JSON.stringify(input.envelope)));
+    await github('contents/.rdgen-inputs/payload.json', token, 'PUT', {message: 'Temporary encrypted build input', branch: ref, content});
+    dispatching = true;
+    await github('actions/workflows/' + workflow + '/dispatches', token, 'POST', {
+      ref: 'master', inputs: {version: input.version, config_ref: ref, config_json: '', app_version: input.appVersion, zip_url: ''}
+    });
+    disabledAtDispatch = false;
+    inspectedRun = undefined;
+    pendingRef = ref;
+    setBuildStatus('درخواست ثبت شد. در انتظار شروع GitHub Actions…');
+    try {
+      await storedBuilds(store => {
+        store.put({...input, ref, created: Date.now()});
+        const list = store.index('created').getAllKeys();
+        list.onsuccess = () => list.result.slice(0, -10).forEach(key => store.delete(key));
+      });
+    } catch { setBuildStatus('درخواست ثبت شد ولی مرورگر تنظیمات ساخت مجدد را ذخیره نکرد.'); }
+    progressBox.scrollIntoView({block:'center'});
+    refreshBuilds();
+  } catch (error) {
+    if (created && (!dispatching || (error.code >= 400 && error.code < 500))) {
+      try { await github('git/refs/heads/' + ref, token, 'DELETE'); }
+      catch { error.message += ' حذف شاخهٔ موقت ناموفق بود: ' + ref; }
+    }
+    throw error;
+  } finally { sending = false; }
+}
+
+function element(tag, label) {
+  const node = document.createElement(tag);
+  node.textContent = label;
+  return node;
+}
+function link(url, label) {
+  const node = element('a', label);
+  node.href = url;
+  node.target = '_blank';
+  node.rel = 'noopener';
+  return node;
+}
+const states = {success:'موفق', failure:'ناموفق', cancelled:'لغو شد', timed_out:'پایان مهلت', in_progress:'در حال اجرا', queued:'در صف', pending:'در انتظار', waiting:'منتظر تأیید', skipped:'رد شد'};
+const runState = run => states[run.conclusion || run.status] || run.conclusion || run.status;
+function explainStep(name) {
+  if (/checkout|download|fetch|install|setup|cache|precache/i.test(name)) return 'دریافت کد یا نصب ابزارها ناموفق بود. اتصال و نسخهٔ وابستگی‌ها را در گزارش بررسی کنید.';
+  if (/decrypt|config|payload|input/i.test(name)) return 'خواندن تنظیمات ناموفق بود. فایل تنظیمات و کلید ساخت را بررسی کنید.';
+  if (/verify|verification/i.test(name)) return 'خروجی بررسی نهایی را نگذرانده است. تنظیمات شبکه را بررسی کنید.';
+  if (/msi|package|upload|artifact/i.test(name)) return 'بسته‌بندی یا بارگذاری خروجی انجام نشد. گزارش مرحله را باز کنید.';
+  return 'ساخت در این مرحله متوقف شد. برای جزئیات روی شمارهٔ اجرا بزنید.';
+}
+
+async function renderSteps(run, token, current) {
+  const data = await github('actions/runs/' + run.id + '/jobs?per_page=100', token);
+  if (current !== generation) return;
+  const jobs = data.jobs;
+  const done = jobs.filter(job => job.status === 'completed').length;
+  const meter = element('progress', '');
+  meter.max = jobs.length || 1;
+  meter.value = done;
+  progressBox.replaceChildren(link(run.html_url, '#' + run.run_number + ' · ' + runState(run)), meter);
+  for (const job of jobs) {
+    const step = job.steps?.find(s => s.conclusion === 'failure' || s.status === 'in_progress');
+    const name = job.name.split(' (')[0];
+    const line = element('div', runState(job) + ' · ' + name + (step ? ' / ' + step.name : ''));
+    progressBox.append(line);
+    if (job.steps?.length) {
+      const details = element('details', '');
+      const steps = job.steps.filter(item => item.conclusion !== 'skipped');
+      details.append(element('summary', 'مراحل (' + steps.filter(item => item.status === 'completed').length + '/' + steps.length + ')'));
+      for (const item of steps) details.append(element('div', runState(item) + ' · ' + item.name));
+      details.open = openSteps.has(job.id);
+      details.ontoggle = () => details.open ? openSteps.add(job.id) : openSteps.delete(job.id);
+      progressBox.append(details);
+    }
+    if (job.conclusion === 'failure') progressBox.append(element('p', explainStep(step?.name || name)));
+  }
+}
+
+async function refreshBuilds() {
+  clearTimeout(refreshTimer);
+  const current = ++generation;
+  const token = getToken();
+  let delay = token ? 60000 : 300000;
+  try {
+    const base = 'actions/workflows/' + workflow;
+    const [info, data, saved, artifacts] = await Promise.all([
+      github(base, token), github(base + '/runs?per_page=20', token),
+      storedBuilds(store => store.getAllKeys()).catch(() => []),
+      github('actions/artifacts?per_page=100', token).catch(() => null)
+    ]);
+    if (current !== generation) return;
+    health.textContent = disabledAtDispatch || info.state !== 'active' ? disabledHelp : 'گردش‌کار فعال است. مجوز اجرا هنگام ارسال بررسی می‌شود.';
+    const runs = data.workflow_runs;
+    const packages = artifacts?.artifacts.filter(item => item.name.startsWith('windows-client-')) || [];
+    const otherPackages = packages.filter(item => !item.expired && item.workflow_run && !runs.some(run => run.id === item.workflow_run.id));
+    const downloads = byId('recent-packages');
+    downloads.replaceChildren();
+    for (const item of otherPackages) {
+      const row = element('div', '');
+      row.className = 'build-row';
+      const url = 'https://github.com/' + repository + '/actions/runs/' + item.workflow_run.id;
+      row.append(link(url, item.name), element('time', new Date(item.created_at).toLocaleString('fa-IR')),
+        link(url + '/artifacts/' + item.id, 'دانلود ZIP ↓'));
+      downloads.append(row);
+    }
+    const selected = runs.find(r => pendingRef && r.display_title.endsWith(pendingRef));
+    if (selected) {
+      setBuildStatus('ساخت شمارهٔ ' + selected.run_number + ' · ' + runState(selected));
+      if (selected.status === 'completed') pendingRef = '';
+    }
+    const focus = runs.find(r => r.id === inspectedRun) || selected || runs.find(r => r.status !== 'completed') || runs[0];
+    if (pendingRef || runs.some(r => r.status !== 'completed')) delay = token ? 15000 : 300000;
+    const history = byId('build-history');
+    const rows = runs.map(run => {
+      const row = element('div', '');
+      row.className = 'build-row';
+      const ref = run.display_title.match(/rdgen-inputs\/[a-f0-9-]{36}$/)?.[0];
+      const version = run.display_title.match(/Generator ([\d.]+|nightly)/)?.[1] || '';
+      row.append(link(run.html_url, '#' + run.run_number + ' · ' + version + ' ' + runState(run)),
+        element('time', new Date(run.created_at).toLocaleString('fa-IR')));
+      const inspect = element('button', 'مراحل');
+      inspect.type = 'button';
+      inspect.onclick = () => {
+        inspectedRun = run.id;
+
+        progressBox.scrollIntoView({block: 'center'});
+        refreshBuilds();
+      };
+      row.append(inspect);
+      if (saved.includes(ref)) {
+        const rebuild = element('button', 'ساخت مجدد');
+        rebuild.type = 'button';
+        rebuild.onclick = async () => {
+          rebuild.disabled = true;
+          try {
+            const input = await storedBuilds(store => store.get(ref));
+            if (!input) throw new Error('تنظیمات این ساخت حذف شده است.');
+            await launch(input, getToken());
+          } catch (error) { setBuildStatus(error.message); byId('build-status').scrollIntoView({block:'center'}); }
+          finally { rebuild.disabled = false; }
+        };
+        row.append(rebuild);
+      }
+      return row;
+    });
+    history.replaceChildren(...rows);
+    if (!runs.length) history.textContent = 'هنوز ساختی ثبت نشده است.';
+    if (pendingRef && !selected && !inspectedRun) progressBox.textContent = 'در انتظار ثبت اجرا…';
+    else if (focus) await renderSteps(focus, token, current);
+    if (current !== generation || !runs.some(r => r.conclusion === 'success')) return;
+
+    runs.forEach((run, i) => {
+      if (run.conclusion !== 'success') return;
+      const zip = packages.find(a => a.workflow_run?.id === run.id && a.name.startsWith('windows-client-'));
+      if (zip && !zip.expired) rows[i].append(link(run.html_url + '/artifacts/' + zip.id, 'دانلود ZIP ↓'));
+      else if (zip?.expired || Date.now() - Date.parse(run.updated_at) > 604800000) rows[i].append(element('span', 'منقضی شده'));
+      else rows[i].append(link(run.html_url + '#artifacts', 'مشاهدهٔ خروجی'));
+    });
+  } catch (error) {
+    if (current === generation) health.textContent = error.message;
+  } finally {
+    if (current === generation) refreshTimer = setTimeout(refreshBuilds, delay);
+  }
+}
+
+byId('forget-builds').onclick = async () => {
+  if (!confirm('تنظیمات رمزگذاری‌شدهٔ ساخت مجدد از این مرورگر حذف شود؟')) return;
+  try { await storedBuilds(store => store.clear()); refreshBuilds(); }
+  catch { setBuildStatus('مرورگر اجازهٔ پاک‌کردن تنظیمات را نداد.'); }
+};
+byId('refresh-builds').onclick = refreshBuilds;
+byId('github-token').addEventListener('change', refreshBuilds);
+builderForm.addEventListener('input', renderClient);
+builderForm.addEventListener('change', renderClient);
+for (const kind of ['icon', 'logo']) {
+  new MutationObserver(renderClient).observe(byId(kind + '-preview'), {childList:true, subtree:true, attributes:true});
+}
+renderClient();
+refreshBuilds();
