@@ -6,10 +6,10 @@ function compare(a, b) {
   return 0;
 }
 function selectRelease(releases, stable, attempts, retry = false) {
-  const newest = [...stable].sort((a, b) => compare(b, a))[0];
+  const oldest = [...stable].sort(compare)[0];
   return releases.filter(r => !r.draft && !r.prerelease && /^\d+\.\d+\.\d+$/.test(r.tag_name))
-    .filter(r => compare(r.tag_name, newest) > 0 && !stable.includes(r.tag_name))
+    .filter(r => (!oldest || compare(r.tag_name, oldest) > 0) && !stable.includes(r.tag_name))
     .filter(r => retry || !attempts[r.tag_name] || attempts[r.tag_name].release_updated !== r.updated_at)
-    .sort((a, b) => compare(b.tag_name, a.tag_name))[0];
+    .sort((a, b) => compare(a.tag_name, b.tag_name))[0];
 }
 module.exports = {selectRelease, compare};

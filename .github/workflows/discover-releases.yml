@@ -1,7 +1,7 @@
 name: Discover and qualify RustDesk releases
 on:
   schedule:
-    - cron: '17 3 * * *'
+    - cron: '43 2,14 * * *'
   workflow_dispatch:
     inputs:
       retry_failed:
@@ -21,6 +21,8 @@ jobs:
       release_updated: ${{ steps.release.outputs.release_updated }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: master
       - id: release
         uses: actions/github-script@v7
         env:

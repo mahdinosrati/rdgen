@@ -97,8 +97,8 @@ Save your configuration from the rdgen web interface, or generate your own, then
 ### Automatic stable release qualification
 
 The `Discover and qualify RustDesk releases` workflow checks upstream releases
-daily. Drafts, prereleases and versions older than the latest approved version
-are ignored. The newest untested candidate runs the actual Windows generator
+twice daily. Drafts, prereleases and versions older than the oldest supported version
+are ignored. The oldest untested candidate in the supported range runs the actual Windows generator
 with synthetic network settings, including Relay Server. Only a successful
 build (including package configuration verification) updates
 `rdgenerator/supported_versions.json` and triggers a Pages deployment.
