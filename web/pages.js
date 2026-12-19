@@ -241,6 +241,7 @@ function link(url, label) {
 const states = {success:'موفق', failure:'ناموفق', cancelled:'لغو شد', timed_out:'پایان مهلت', in_progress:'در حال اجرا', queued:'در صف', pending:'در انتظار', waiting:'منتظر تأیید', skipped:'رد شد'};
 const runState = run => states[run.conclusion || run.status] || run.conclusion || run.status;
 function explainStep(name) {
+  if (/sign|authenticode/i.test(name)) return 'امضای دیجیتال تأیید نشد. سرویس امضا، گواهی و مهر زمانی را بررسی کنید.';
   if (/checkout|download|fetch|install|setup|cache|precache/i.test(name)) return 'دریافت کد یا نصب ابزارها ناموفق بود. اتصال و نسخهٔ وابستگی‌ها را در گزارش بررسی کنید.';
   if (/decrypt|config|payload|input/i.test(name)) return 'خواندن تنظیمات ناموفق بود. فایل تنظیمات و کلید ساخت را بررسی کنید.';
   if (/verify|verification/i.test(name)) return 'خروجی بررسی نهایی را نگذرانده است. تنظیمات شبکه را بررسی کنید.';
@@ -248,7 +249,23 @@ function explainStep(name) {
   return 'ساخت در این مرحله متوقف شد. برای جزئیات روی شمارهٔ اجرا بزنید.';
 }
 
-async function renderSteps(run, token, current) {
+function remainingTime(run, history, now = Date.now()) {
+  if (run.status === 'completed') return '';
+  if (run.status !== 'in_progress') return 'زمان باقی‌مانده پس از شروع اجرا محاسبه می‌شود.';
+  const durations = history.filter(item => item.conclusion === 'success' && item.run_attempt === 1)
+    .map(item => Date.parse(item.updated_at) - Date.parse(item.run_started_at))
+    .filter(duration => duration > 0).slice(0, 7).sort((a, b) => a - b);
+  const started = Date.parse(run.run_started_at);
+  if (!durations.length || !Number.isFinite(started)) return 'برای تخمین زمان، سابقهٔ کافی در دسترس نیست.';
+  const middle = Math.floor(durations.length / 2);
+  const median = (durations[middle] + durations[durations.length - middle - 1]) / 2;
+  const minutes = Math.ceil((median - Math.max(0, now - started)) / 60000);
+  if (minutes <= 0) return 'ساخت بیشتر از زمان معمول طول کشیده و هنوز در حال اجراست.';
+  return 'حدود ' + minutes.toLocaleString('fa-IR') + ' دقیقه باقی مانده · بر اساس ' +
+    durations.length.toLocaleString('fa-IR') + ' ساخت موفق اخیر';
+}
+
+async function renderSteps(run, token, current, history) {
   const data = await github('actions/runs/' + run.id + '/jobs?per_page=100', token);
   if (current !== generation) return;
   const jobs = data.jobs;
@@ -257,6 +274,14 @@ async function renderSteps(run, token, current) {
   meter.max = jobs.length || 1;
   meter.value = done;
   progressBox.replaceChildren(link(run.html_url, '#' + run.run_number + ' · ' + runState(run)), meter);
+  const estimate = remainingTime(run, history);
+  if (estimate) progressBox.append(element('p', estimate));
+  const finishedStep = name => jobs.some(job => job.steps?.some(step => step.name === name && step.conclusion === 'success'));
+  if (finishedStep('Verify Windows Authenticode signatures')) {
+    progressBox.append(element('p', 'امضای دیجیتال و مهر زمانی فایل‌های EXE و MSI تأیید شد.'));
+  } else if (finishedStep('Report unsigned Windows output')) {
+    progressBox.append(element('p', 'خروجی بدون امضای دیجیتال · سرویس امضا تنظیم نشده است.'));
+  }
   for (const job of jobs) {
     const step = job.steps?.find(s => s.conclusion === 'failure' || s.status === 'in_progress');
     const name = job.name.split(' (')[0];
@@ -345,7 +370,7 @@ async function refreshBuilds() {
     history.replaceChildren(...rows);
     if (!runs.length) history.textContent = 'هنوز ساختی ثبت نشده است.';
     if (pendingRef && !selected && !inspectedRun) progressBox.textContent = 'در انتظار ثبت اجرا…';
-    else if (focus) await renderSteps(focus, token, current);
+    else if (focus) await renderSteps(focus, token, current, runs);
     if (current !== generation || !runs.some(r => r.conclusion === 'success')) return;
 
     runs.forEach((run, i) => {

@@ -80,7 +80,7 @@ env:
   ANDROID_SIGNING_KEY: "${{ secrets.ANDROID_SIGNING_KEY }}"
   MACOS_P12_BASE64: "${{ secrets.MACOS_P12_BASE64 }}"
   UPLOAD_ARTIFACT: 'true'
-  SIGN_BASE_URL: "${{ secrets.SIGN_BASE_URL }}"
+  SIGNING_ENABLED: ${{ secrets.SIGN_BASE_URL != '' || secrets.SIGN_API_KEY != '' }}
   STATUS_URL: "${{ secrets.GENURL }}/updategh"
 
 
@@ -390,6 +390,7 @@ jobs:
       - name: Install flutter
         uses: subosito/flutter-action@v2.24.0
         with:
+          pub-cache: true
           channel: "stable"
           flutter-version: ${{ env.FLUTTER_VERSION }}
 
@@ -423,12 +424,12 @@ jobs:
           prefix-key: ${{ matrix.job.os }}
 
       - name: Restore vcpkg installed cache
-        uses: actions/cache@v4
+        id: native-cache
+        uses: actions/cache/restore@v4
         with:
           path: C:\vcpkg\installed
-          key: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
-          restore-keys: |
-            vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-
+          key: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json') }}
+          restore-keys: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
 
       - name: Setup vcpkg
         uses: lukka/run-vcpkg@v11
@@ -458,11 +459,12 @@ jobs:
         shell: bash
 
       - name: Save vcpkg installed cache
+        if: steps.native-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         continue-on-error: true
         with:
           path: C:\vcpkg\installed
-          key: vcpkg-windows-${{ env.VCPKG_COMMIT_ID }}-${{ matrix.job.vcpkg-triplet }}
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
           
       - name: magick stuff
         if: ${{ env.iconlink_url != 'false' }}
@@ -675,27 +677,27 @@ jobs:
           path: "./rustdesk"
       
       - name: zip dlls
-        continue-on-error: true
+        if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         run: |
           Compress-Archive -Path ./rustdesk/*.dll, ./rustdesk/*.exe -DestinationPath ./rustdesk/unsigned_files.zip -CompressionLevel Fastest
 
       - name: sign dlls
-        continue-on-error: true
-        shell: bash
+        if: env.SIGNING_ENABLED == 'true'
+        shell: pwsh
+        env:
+          SIGN_BASE_URL: ${{ secrets.SIGN_BASE_URL }}
+          SIGN_API_KEY: ${{ secrets.SIGN_API_KEY }}
         run: |
-          if [ ! -z "${{ secrets.SIGN_BASE_URL }}" ] && [ ! -z "${{ secrets.SIGN_API_KEY }}" ]; then
-            curl -X POST -F "file=@./rustdesk/unsigned_files.zip" \
-              -H "X-API-KEY: ${{ secrets.SIGN_API_KEY }}" \
-              -m 900 \
-              "${{ secrets.SIGN_BASE_URL }}/sign/" -o ./rustdesk/signed_files.zip
-          else
-            echo "Signing skipped - signing URL or API key not configured"
-            cp ./rustdesk/unsigned_files.zip ./rustdesk/signed_files.zip
-          fi
+          if (!$env:SIGN_API_KEY -or $env:SIGN_BASE_URL -notmatch '^https://') {
+            throw 'Configure both SIGN_API_KEY and an HTTPS SIGN_BASE_URL.'
+          }
+          Invoke-WebRequest -Uri "$env:SIGN_BASE_URL/sign/" -Method Post -MaximumRedirection 0 -TimeoutSec 900 `
+            -Headers @{ 'X-API-KEY' = $env:SIGN_API_KEY } -Form @{ file = Get-Item './rustdesk/unsigned_files.zip' } `
+            -OutFile './rustdesk/signed_files.zip'
 
       - name: unzip dlls
-        continue-on-error: true
+        if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         run: |
           Expand-Archive -Path ./rustdesk/signed_files.zip -DestinationPath ./rustdesk/ -Force
@@ -736,27 +738,27 @@ jobs:
           sha256sum ../../SignOutput/rustdesk.msi
 
       - name: zip exe and msi
-        continue-on-error: true
+        if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         run: |
           Compress-Archive -Path ./SignOutput/*.exe, ./SignOutput/*.msi -DestinationPath ./SignOutput/unsigned_files.zip -CompressionLevel Fastest
 
       - name: sign exe and msi
-        continue-on-error: true
-        shell: bash
+        if: env.SIGNING_ENABLED == 'true'
+        shell: pwsh
+        env:
+          SIGN_BASE_URL: ${{ secrets.SIGN_BASE_URL }}
+          SIGN_API_KEY: ${{ secrets.SIGN_API_KEY }}
         run: |
-          if [ ! -z "${{ secrets.SIGN_BASE_URL }}" ] && [ ! -z "${{ secrets.SIGN_API_KEY }}" ]; then
-            curl -X POST -F "file=@./SignOutput/unsigned_files.zip" \
-              -H "X-API-KEY: ${{ secrets.SIGN_API_KEY }}" \
-              -m 900 \
-              "${{ secrets.SIGN_BASE_URL }}/sign/" -o ./SignOutput/signed_files.zip
-          else
-            echo "Signing skipped - signing URL or API key not configured"
-            cp ./SignOutput/unsigned_files.zip ./SignOutput/signed_files.zip
-          fi
+          if (!$env:SIGN_API_KEY -or $env:SIGN_BASE_URL -notmatch '^https://') {
+            throw 'Configure both SIGN_API_KEY and an HTTPS SIGN_BASE_URL.'
+          }
+          Invoke-WebRequest -Uri "$env:SIGN_BASE_URL/sign/" -Method Post -MaximumRedirection 0 -TimeoutSec 900 `
+            -Headers @{ 'X-API-KEY' = $env:SIGN_API_KEY } -Form @{ file = Get-Item './SignOutput/unsigned_files.zip' } `
+            -OutFile './SignOutput/signed_files.zip'
 
       - name: unzip exe and msi
-        continue-on-error: true
+        if: env.SIGNING_ENABLED == 'true'
         shell: pwsh
         run: |
           Expand-Archive -Path ./SignOutput/signed_files.zip -DestinationPath ./SignOutput/ -Force
@@ -777,6 +779,26 @@ jobs:
         run: |
           python -m pip install brotli
           python "$PACKAGE_VERIFIER" SignOutput
+
+      - name: Verify Windows Authenticode signatures
+        if: env.SIGNING_ENABLED == 'true'
+        shell: pwsh
+        run: |
+          foreach ($extension in 'exe', 'msi') {
+            $files = @(Get-ChildItem -File "./SignOutput/*.$extension")
+            if (!$files.Count) { throw "Missing $extension output" }
+            foreach ($file in $files) {
+              $signature = Get-AuthenticodeSignature -LiteralPath $file.FullName
+              if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
+                throw "Invalid or missing timestamped signature on $($file.Name)"
+              }
+            }
+          }
+          'Windows Authenticode signatures verified' >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Report unsigned Windows output
+        if: env.SIGNING_ENABLED != 'true'
+        run: echo "Unsigned Windows output - signing service not configured" >> "$env:GITHUB_STEP_SUMMARY"
 
       - name: Upload Windows clients
         uses: actions/upload-artifact@v4

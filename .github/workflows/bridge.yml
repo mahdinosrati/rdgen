@@ -44,7 +44,25 @@ jobs:
           repository: rustdesk/rustdesk
           submodules: recursive
 
+      - name: Identify bridge source
+        id: source
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache generated bridge
+        uses: actions/cache@v4
+        id: bridge
+        with:
+          key: bridge-files-v1-${{ matrix.job.target }}-${{ steps.source.outputs.commit }}-${{ env.FLUTTER_VERSION }}-${{ env.RUST_VERSION }}-${{ env.CARGO_EXPAND_VERSION }}-${{ env.FLUTTER_RUST_BRIDGE_VERSION }}
+          path: |
+            ./src/bridge_generated.rs
+            ./src/bridge_generated.io.rs
+            ./flutter/lib/generated_bridge.dart
+            ./flutter/lib/generated_bridge.freezed.dart
+            ./flutter/macos/Runner/bridge_generated.h
+            ./flutter/ios/Runner/bridge_generated.h
+
       - name: Install prerequisites
+        if: steps.bridge.outputs.cache-hit != 'true'
         run: |
           sudo apt-get install ca-certificates -y
           sudo apt-get update -y
@@ -64,6 +82,7 @@ jobs:
             wget
 
       - name: Install Rust toolchain
+        if: steps.bridge.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@v1
         with:
           toolchain: ${{ env.RUST_VERSION }}
@@ -71,10 +90,12 @@ jobs:
           components: "rustfmt"
 
       - uses: Swatinem/rust-cache@v2
+        if: steps.bridge.outputs.cache-hit != 'true'
         with:
           prefix-key: bridge-${{ matrix.job.os }}
 
       - name: Cache cargo git
+        if: steps.bridge.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cargo/git
@@ -82,14 +103,8 @@ jobs:
           restore-keys: |
             bridge-cargo-git-
 
-      - name: Cache Bridge
-        id: cache-bridge
-        uses: actions/cache@v4
-        with:
-          path: /tmp/flutter_rust_bridge
-          key: bridge-${{ matrix.job.target }}-${{ inputs.version }}
-
       - name: Install flutter
+        if: steps.bridge.outputs.cache-hit != 'true'
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
@@ -97,6 +112,7 @@ jobs:
           cache: true
 
       - name: Install flutter rust bridge deps
+        if: steps.bridge.outputs.cache-hit != 'true'
         uses: nick-fields/retry@v3
         with:
           timeout_minutes: 10
@@ -109,6 +125,7 @@ jobs:
             pushd flutter && sed -i -e 's/extended_text: 14.0.0/extended_text: 13.0.0/g' pubspec.yaml && flutter pub get && popd
 
       - name: Run flutter rust bridge
+        if: steps.bridge.outputs.cache-hit != 'true'
         uses: nick-fields/retry@v3
         with:
           timeout_minutes: 10
