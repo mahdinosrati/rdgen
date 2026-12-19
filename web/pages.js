@@ -120,39 +120,7 @@ let generation = 0;
 let inspectedRun;
 let pendingRef = '';
 
-const clientWindow = document.querySelector('.client-window');
-const colorFields = [...byId('brand-colors').querySelectorAll('[name]')];
-const modeButton = byId('toggle-preview');
-function updatePalette() {
-  const dark = modeButton.getAttribute('aria-pressed') === 'true';
-  clientWindow.classList.toggle('dark', dark);
-  for (const field of colorFields) {
-    const picker = field.previousElementSibling;
-    const value = field.value.replace(/^#/, '');
-    picker.value = /^[a-f0-9]{6}$/i.test(value) ? '#' + value : picker.defaultValue;
-    clientWindow.style.setProperty('--' + field.name, picker.value);
-  }
-}
-for (const field of colorFields) {
-  field.previousElementSibling.addEventListener('input', event => {
-    field.value = event.target.value.toUpperCase();
-    updatePalette();
-  });
-  field.addEventListener('input', updatePalette);
-}
-modeButton.onclick = () => {
-  const dark = modeButton.getAttribute('aria-pressed') !== 'true';
-  modeButton.setAttribute('aria-pressed', String(dark));
-  modeButton.textContent = dark ? 'پیش‌نمایش روشن' : 'پیش‌نمایش تیره';
-  updatePalette();
-};
-byId('reset-colors').onclick = () => {
-  for (const field of colorFields) field.value = '';
-  updatePalette();
-};
-
 function renderClient() {
-  updatePalette();
   const name = byId('id_appname').value.trim().replace(/\s+/g, '').replace(/_/g, '-') || 'RustDesk';
   byId('brand-title').textContent = byId('brand-name').textContent = name;
   byId('brand-file').textContent = (byId('id_exename').value || 'rustdesk') + '.exe · ' + byId('id_version').value;
@@ -273,7 +241,6 @@ function link(url, label) {
 const states = {success:'موفق', failure:'ناموفق', cancelled:'لغو شد', timed_out:'پایان مهلت', in_progress:'در حال اجرا', queued:'در صف', pending:'در انتظار', waiting:'منتظر تأیید', skipped:'رد شد'};
 const runState = run => states[run.conclusion || run.status] || run.conclusion || run.status;
 function explainStep(name) {
-  if (/custom client colors/i.test(name)) return 'رنگ‌های انتخابی با این نسخه سازگار نیستند. رنگ‌ها را بازنشانی کنید یا نسخه را تغییر دهید.';
   if (/sign|authenticode/i.test(name)) return 'امضای دیجیتال تأیید نشد. سرویس امضا، گواهی و مهر زمانی را بررسی کنید.';
   if (/checkout|download|fetch|install|setup|cache|precache/i.test(name)) return 'دریافت کد یا نصب ابزارها ناموفق بود. اتصال و نسخهٔ وابستگی‌ها را در گزارش بررسی کنید.';
   if (/decrypt|config|payload|input/i.test(name)) return 'خواندن تنظیمات ناموفق بود. فایل تنظیمات و کلید ساخت را بررسی کنید.';

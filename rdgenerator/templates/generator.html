@@ -691,9 +691,6 @@
                         try {
                             const formData = JSON.parse(e.target.result);
                             if (!formData || Array.isArray(formData) || typeof formData !== 'object') throw new Error('Expected a configuration object');
-                            document.querySelectorAll('#brand-colors input[name]').forEach(field => {
-                                field.value = '';
-                            });
                             carriedUnknownFields = {};
                             const skippedKeys = [];
                             for (const key in formData) {

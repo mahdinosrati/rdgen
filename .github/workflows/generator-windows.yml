@@ -387,11 +387,6 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
-      - name: Apply custom client colors
-        if: env.themeColor || env.themeSurfaceLight || env.themeSurfaceDark || env.themeMeColor
-        shell: pwsh
-        run: python "$env:RUNNER_TEMP/rdgen-tools/themeColors.py"
-
       - name: Ensure unzip is available for Flutter
         shell: pwsh
         run: |

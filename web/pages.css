@@ -23,12 +23,12 @@ button { cursor: pointer; }
 button:disabled { opacity: .5; cursor: wait; }
 @media(max-width: 640px) { body { padding: 12px; } .container { grid-template-columns: minmax(0, 1fr); padding: 0; } .platform { padding: 16px 0; } }
 .build-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:24px; }
-.client-window { background:#f6f8fc; color:#223349; border-radius:10px; padding:16px; text-align:center; overflow-wrap:anywhere; }
+.client-window { background:#efeff2; color:#223349; border-radius:10px; padding:16px; text-align:center; overflow-wrap:anywhere; }
 .client-window div { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:9px; background:white; border-radius:6px; margin:6px 0; }
-.client-window div:first-child { margin:-16px -16px 16px; background:#e1e9f4; font-size:13px; }
+.client-window div:first-child { margin:-16px -16px 16px; background:#efeff2; font-size:13px; }
 .client-window [hidden] { display:none; }
 .client-window span { margin-left:auto; white-space:nowrap; }
-.client-window b { color:#1659ae; }
+.client-window b { color:#0071ff; }
 #brand-icon { width:21px; height:21px; object-fit:contain; }
 #brand-logo:not([hidden]) { display:block; margin:10px auto; max-width:80%; height:58px; object-fit:contain; }
 #brand-file { display:block; overflow-wrap:anywhere; text-align:center; }
@@ -40,15 +40,4 @@ button:disabled { opacity: .5; cursor: wait; }
 #password-artifact-consent { width:auto; }
 @media(max-width:949px) { .build-tools { grid-template-columns:minmax(0,1fr); } }
 #build-history, #build-progress { max-height: 340px; overflow-y: auto; }
-
-#brand-colors { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; }
-#brand-colors label { font-size:14px; }
-#brand-colors span { display:flex; gap:6px; align-items:center; }
-#brand-colors input { min-width:0; margin:0; padding:6px; height:36px; border:1px solid #547783; border-radius:6px; background:#10232c; color:white; }
-#brand-colors input[type=color] { flex:0 0 42px; cursor:pointer; padding:2px; }
-#brand-colors input:invalid { border-color:#ff887a; }
-.client-window, .client-window div:first-child { background:var(--themeSurfaceLight); }
-.client-window.dark, .client-window.dark div:first-child { background:var(--themeSurfaceDark); color:#f2f5fc; }
-.client-window.dark div { background:#303642; }
-.client-window b { color:var(--themeColor); }
-#incoming-demo strong { color:var(--themeMeColor); }
+#incoming-demo strong { color:#21790b; }
