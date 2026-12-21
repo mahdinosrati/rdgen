@@ -603,6 +603,10 @@ jobs:
             Write-Host "Error: printer-adapter folder not found in repository."
           }
 
+      - name: Enable BamdadDesk release notifications
+        if: inputs.version == '1.5.5' && inputs.app_version == '2.0.0' && env.appname == 'BamdadDesk' && inputs.config_ref != ''
+        run: python "$env:RUNNER_TEMP/rdgen-tools/bamdad.py" windows
+
       - name: Build rustdesk
         run: |
           # Windows: build RustDesk
