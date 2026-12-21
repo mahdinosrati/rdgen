@@ -30,6 +30,11 @@ if sys.argv[1] != "windows":
         p = Path(f)
         p.write_text(p.read_text().replace("com.carriez.flutterHbb", "com.mahdinosrati.bamdaddesk"))
 
+else:
+    edit("libs/portable/Cargo.toml", 'version = "1.5.5"', 'version = "2.0.0"')
+    edit("Cargo.lock", 'name = "rustdesk-portable-packer"\nversion = "1.5.5"',
+         'name = "rustdesk-portable-packer"\nversion = "2.0.0"')
+
 edit("flutter/pubspec.yaml", "version: 1.5.5+73", "version: 2.0.0+20000")
 section(rust, "pub fn check_software_update() {", "    let opt =", "pub fn check_software_update() {\n")
 for tail in ["]", ', ""]']:
@@ -56,4 +61,3 @@ section(home, "    if (!bind.isCustomClient() &&\n        updateUrl.", "    if (
 mobile = "flutter/lib/mobile/pages/connection_page.dart"
 edit(mobile, "if (!bind.isCustomClient() && !isIOS)", "if (!isWeb)")
 section(mobile, "final url = 'https://rustdesk.com/download'", "await launchUrl(Uri.parse(url));", "final url = updateUrl;\n              ")
-
