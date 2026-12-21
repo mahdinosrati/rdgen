@@ -1,9 +1,15 @@
 name: BamdadDesk 2 Apple and Android
 'on':
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        options: [all, apple, ios, macos, android]
+        default: all
 permissions:
   contents: read
 env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
   SCITER_RUST_VERSION: '1.75'
   RUST_VERSION: '1.75'
   MAC_RUST_VERSION: '1.81'
@@ -133,6 +139,7 @@ jobs:
       FLUTTER_RUST_BRIDGE_VERSION: 1.80.1
       RUST_VERSION: '1.75'
   ios:
+    if: inputs.platform == 'all' || inputs.platform == 'ios' || inputs.platform == 'apple'
     name: build rustdesk ios ipa
     runs-on: ${{ matrix.job.os }}
     needs:
@@ -143,7 +150,7 @@ jobs:
         job:
         - arch: aarch64
           target: aarch64-apple-ios
-          os: macos-latest
+          os: macos-26-intel
           vcpkg-triplet: arm64-ios
     steps:
     - name: Install dependencies
@@ -234,6 +241,7 @@ jobs:
         path: BamdadDesk-2.0.0-unsigned.ipa
         if-no-files-found: error
   macos:
+    if: inputs.platform == 'all' || inputs.platform == 'macos' || inputs.platform == 'apple'
     name: ${{ matrix.job.target }}
     runs-on: ${{ matrix.job.os }}
     needs:
@@ -249,7 +257,7 @@ jobs:
           arch: x86_64
           vcpkg-triplet: x64-osx
         - target: aarch64-apple-darwin
-          os: macos-26
+          os: macos-15
           extra-build-args: --screencapturekit
           extra-cargo-features: ',screencapturekit'
           arch: aarch64
@@ -276,7 +284,7 @@ jobs:
         python3 rdgen/.github/scripts/bamdad.py mobile
     - name: Install build runtime
       run: |
-        brew install llvm create-dmg
+        xcrun clang --version
         # pkg-config is handled in a separate step, because it may be already installed by `macos-latest`(14.7.1) runner
         if command -v pkg-config &>/dev/null; then
             echo "pkg-config is already installed"
@@ -391,6 +399,7 @@ jobs:
         path: BamdadDesk-2.0.0-${{ matrix.job.arch }}.dmg
         if-no-files-found: error
   android:
+    if: inputs.platform == 'all' || inputs.platform == 'android'
     needs:
     - generate-bridge
     name: build rustdesk android apk ${{ matrix.job.target }}
