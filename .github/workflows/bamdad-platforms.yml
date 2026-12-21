@@ -409,7 +409,23 @@ jobs:
       matrix:
         job:
         - arch: aarch64
+          abi: arm64-v8a
+          label: arm64
           target: aarch64-linux-android
+          os: ubuntu-24.04
+          reltype: release
+          suffix: ''
+        - arch: i686
+          abi: x86
+          label: x86
+          target: i686-linux-android
+          os: ubuntu-24.04
+          reltype: release
+          suffix: ''
+        - arch: x86_64
+          abi: x86_64
+          label: x86_64
+          target: x86_64-linux-android
           os: ubuntu-24.04
           reltype: release
           suffix: ''
@@ -638,12 +654,15 @@ jobs:
         PASS: ${{ secrets.BAMDAD_ANDROID_PASS }}
       run: |-
         set -eu
+        for lib in libflutter.so libapp.so librustdesk.so; do
+          unzip -Z1 signed-apk/*.apk | grep -Fx "lib/${{ matrix.job.abi }}/$lib"
+        done
         printf %s "$STORE" | base64 -d > "$RUNNER_TEMP/key.p12"
         tool=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-        "$tool" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASS --ks-key-alias bamdad --out BamdadDesk-${{ env.VERSION }}-arm64.apk signed-apk/*.apk
-        "$tool" verify BamdadDesk-${{ env.VERSION }}-arm64.apk
+        "$tool" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASS --ks-key-alias bamdad --out BamdadDesk-${{ env.VERSION }}-${{ matrix.job.label }}.apk signed-apk/*.apk
+        "$tool" verify BamdadDesk-${{ env.VERSION }}-${{ matrix.job.label }}.apk
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: BamdadDesk-${{ env.VERSION }}-arm64.apk
-        path: BamdadDesk-${{ env.VERSION }}-arm64.apk
+        name: BamdadDesk-${{ env.VERSION }}-${{ matrix.job.label }}.apk
+        path: BamdadDesk-${{ env.VERSION }}-${{ matrix.job.label }}.apk
         if-no-files-found: error
