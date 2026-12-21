@@ -30,7 +30,7 @@ env:
   VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
   VCPKG_CMAKE_VERSION: 4.3.0
   ARMV7_VCPKG_COMMIT_ID: 6f29f12e82a8293156836ad81cc9bf5af41fe836
-  VERSION: 2.0.0
+  VERSION: 2.0.1
   NDK_VERSION: r28c
   UPLOAD_ARTIFACT: 'true'
 jobs:
@@ -174,7 +174,7 @@ jobs:
       run: |-
         test -n "$SIGNED_CONFIG"
         printf %s "$SIGNED_CONFIG" > src/bamdad.cfg
-        python3 rdgen/.github/scripts/bamdad.py mobile
+        python3 rdgen/.github/scripts/bamdad.py mobile "$VERSION"
     - name: Install flutter
       uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
       with:
@@ -234,11 +234,11 @@ jobs:
         mkdir ../Payload
         cp -R build/ios/iphoneos/*.app ../Payload/
         cd ..
-        ditto -c -k --keepParent Payload BamdadDesk-2.0.0-unsigned.ipa
+        ditto -c -k --keepParent Payload BamdadDesk-${{ env.VERSION }}-unsigned.ipa
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: BamdadDesk-2.0.0-unsigned.ipa
-        path: BamdadDesk-2.0.0-unsigned.ipa
+        name: BamdadDesk-${{ env.VERSION }}-unsigned.ipa
+        path: BamdadDesk-${{ env.VERSION }}-unsigned.ipa
         if-no-files-found: error
   macos:
     if: inputs.platform == 'all' || inputs.platform == 'macos' || inputs.platform == 'apple'
@@ -281,7 +281,7 @@ jobs:
       run: |-
         test -n "$SIGNED_CONFIG"
         printf %s "$SIGNED_CONFIG" > src/bamdad.cfg
-        python3 rdgen/.github/scripts/bamdad.py mobile
+        python3 rdgen/.github/scripts/bamdad.py mobile "$VERSION"
     - name: Install build runtime
       run: |
         xcrun clang --version
@@ -392,11 +392,11 @@ jobs:
         mkdir package
         mv flutter/build/macos/Build/Products/Release/RustDesk.app package/BamdadDesk.app
         ln -s /Applications package/Applications
-        hdiutil create -srcfolder package -format UDZO BamdadDesk-2.0.0-${{ matrix.job.arch }}.dmg
+        hdiutil create -srcfolder package -format UDZO BamdadDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: BamdadDesk-2.0.0-${{ matrix.job.arch }}.dmg
-        path: BamdadDesk-2.0.0-${{ matrix.job.arch }}.dmg
+        name: BamdadDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg
+        path: BamdadDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg
         if-no-files-found: error
   android:
     if: inputs.platform == 'all' || inputs.platform == 'android'
@@ -475,7 +475,7 @@ jobs:
       run: |-
         test -n "$SIGNED_CONFIG"
         printf %s "$SIGNED_CONFIG" > src/bamdad.cfg
-        python3 rdgen/.github/scripts/bamdad.py mobile
+        python3 rdgen/.github/scripts/bamdad.py mobile "$VERSION"
     - name: Check JNI natives are in ffi.FFI
       shell: bash
       run: |
@@ -640,10 +640,10 @@ jobs:
         set -eu
         printf %s "$STORE" | base64 -d > "$RUNNER_TEMP/key.p12"
         tool=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-        "$tool" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASS --ks-key-alias bamdad --out BamdadDesk-2.0.0-arm64.apk signed-apk/*.apk
-        "$tool" verify BamdadDesk-2.0.0-arm64.apk
+        "$tool" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:PASS --ks-key-alias bamdad --out BamdadDesk-${{ env.VERSION }}-arm64.apk signed-apk/*.apk
+        "$tool" verify BamdadDesk-${{ env.VERSION }}-arm64.apk
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
       with:
-        name: BamdadDesk-2.0.0-arm64.apk
-        path: BamdadDesk-2.0.0-arm64.apk
+        name: BamdadDesk-${{ env.VERSION }}-arm64.apk
+        path: BamdadDesk-${{ env.VERSION }}-arm64.apk
         if-no-files-found: error

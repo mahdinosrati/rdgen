@@ -604,8 +604,8 @@ jobs:
           }
 
       - name: Enable BamdadDesk release notifications
-        if: inputs.version == '1.5.5' && inputs.app_version == '2.0.0' && env.appname == 'BamdadDesk' && inputs.config_ref != ''
-        run: python "$env:RUNNER_TEMP/rdgen-tools/bamdad.py" windows
+        if: inputs.version == '1.5.5' && startsWith(inputs.app_version, '2.') && env.appname == 'BamdadDesk' && inputs.config_ref != ''
+        run: python "$env:RUNNER_TEMP/rdgen-tools/bamdad.py" windows "${{ inputs.app_version }}"
 
       - name: Build rustdesk
         run: |

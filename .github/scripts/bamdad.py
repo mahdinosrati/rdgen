@@ -16,10 +16,13 @@ def section(file, start, end, replacement):
     edit(file, text[pos:text.index(end, pos)], replacement)
 
 
+version = sys.argv[2] if len(sys.argv) > 2 else "2.0.0"
+major, minor, patch = map(int, version.split("."))
+build = major * 10000 + minor * 100 + patch
 rust = "src/common.rs"
 if sys.argv[1] != "windows":
-    edit("Cargo.toml", 'version = "1.5.5"', 'version = "2.0.0"')
-    edit("Cargo.lock", 'name = "rustdesk"\nversion = "1.5.5"', 'name = "rustdesk"\nversion = "2.0.0"')
+    edit("Cargo.toml", 'version = "1.5.5"', f'version = "{version}"')
+    edit("Cargo.lock", 'name = "rustdesk"\nversion = "1.5.5"', f'name = "rustdesk"\nversion = "{version}"')
     edit(rust, "5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=", "51gzKsdemxQ75d3C79FOVhb7gHOTSXNIGJ+CpS3JH9Q=")
     section(rust, "pub fn load_custom_client() {", "\n}", '''pub fn load_custom_client() {
     read_custom_client(include_str!("bamdad.cfg").trim());''')
@@ -31,11 +34,11 @@ if sys.argv[1] != "windows":
         p.write_text(p.read_text().replace("com.carriez.flutterHbb", "com.mahdinosrati.bamdaddesk"))
 
 else:
-    edit("libs/portable/Cargo.toml", 'version = "1.5.5"', 'version = "2.0.0"')
+    edit("libs/portable/Cargo.toml", 'version = "1.5.5"', f'version = "{version}"')
     edit("Cargo.lock", 'name = "rustdesk-portable-packer"\nversion = "1.5.5"',
-         'name = "rustdesk-portable-packer"\nversion = "2.0.0"')
+         f'name = "rustdesk-portable-packer"\nversion = "{version}"')
 
-edit("flutter/pubspec.yaml", "version: 1.5.5+73", "version: 2.0.0+20000")
+edit("flutter/pubspec.yaml", "version: 1.5.5+73", f"version: {version}+{build}")
 section(rust, "pub fn check_software_update() {", "    let opt =", "pub fn check_software_update() {\n")
 for tail in ["]", ', ""]']:
     edit(rust, '["rustdesk", "rustdesk", "releases", "tag", release_id' + tail,
@@ -50,14 +53,37 @@ for _ in range(2):
 edit("flutter/lib/common.dart", "void checkUpdate() {\n  if (!isWeb) {\n    if (!bind.isCustomClient()) {", "void checkUpdate() {\n  if (!isWeb) {\n    {")
 home = "flutter/lib/desktop/pages/desktop_home_page.dart"
 section(home, "    if (!bind.isCustomClient() &&\n        updateUrl.", "    if (systemError.isNotEmpty)", '''    if (!isCardClosed && updateUrl.startsWith('https://github.com/mahdinosrati/BamdadDesk/releases/tag/')) {
+      final installed = (isWindows || isMacOS) && bind.mainIsInstalled();
       return buildInstallCard(
           "Status",
           "${translate("new-version-of-{${bind.mainGetAppNameSync()}}-tip")} (${bind.mainGetNewVersion()}).",
-          'Download',
-          () async { await launchUrl(Uri.parse(updateUrl)); },
+          installed ? 'Update' : 'Download',
+          () async {
+            if (installed) {
+              await handleUpdate(updateUrl);
+            } else {
+              await launchUrl(Uri.parse(updateUrl));
+            }
+          },
           closeButton: true);
     }
 ''')
 mobile = "flutter/lib/mobile/pages/connection_page.dart"
 edit(mobile, "if (!bind.isCustomClient() && !isIOS)", "if (!isWeb)")
 section(mobile, "final url = 'https://rustdesk.com/download'", "await launchUrl(Uri.parse(url));", "final url = updateUrl;\n              ")
+
+artifact = "src/updater/artifact.rs"
+edit(artifact, "github.com/rustdesk/rustdesk/releases/download/{release_id}",
+     "github.com/mahdinosrati/BamdadDesk/releases/download/{release_id}")
+edit(artifact, 'owner != "rustdesk"', 'owner != "mahdinosrati"')
+edit(artifact, 'repo != "rustdesk"', 'repo != "BamdadDesk"')
+metadata = "src/update_metadata.rs"
+edit(metadata, 'key_id: "2026-ed25519-main"', 'key_id: "bamdad-1"')
+section(metadata, "    public_key: [\n", "    ],", "    public_key: [\n        229, 222, 12, 190, 215, 82, 37, 122, 59, 183, 240, 129, 70, 66, 121, 60, 146, 90, 148, 144, 235, 0, 119, 38, 145, 126, 38, 78, 218, 126, 194, 167,\n")
+edit("src/flutter_ffi.rs", "is_msi_installed()? && !crate::is_custom_client();",
+     "is_msi_installed()?;")
+edit("flutter/lib/common.dart", "        bind.mainGetSoftwareUpdateUrl();",
+     """        bind.mainGetSoftwareUpdateUrl();
+        if (isWindows || isMacOS) {
+          Timer.periodic(const Duration(hours: 6), (_) => bind.mainGetSoftwareUpdateUrl());
+        }""")
