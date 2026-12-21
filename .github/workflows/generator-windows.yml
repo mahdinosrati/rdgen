@@ -546,12 +546,21 @@ jobs:
             git apply xoffline.diff
 
       - name: removeNewVersionNotif
-        continue-on-error: true
         if: env.removeNewVersionNotif == 'true'
         shell: bash
-        run: | 
+        run: |
           sed -i -e 's|updateUrl.isNotEmpty|false|' ./flutter/lib/desktop/pages/desktop_home_page.dart
-          sed -i '/let (request, url) =/,/Ok(())/{/Ok(())/!d}' ./src/common.rs
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          path = Path('src/common.rs')
+          source = path.read_text(encoding='utf-8')
+          pattern = r'(?ms)^(pub async fn do_check_software_update\(\)[^{\n]*\{)\n.*?^\}'
+          patched, count = re.subn(pattern, r'\1\n    Ok(())\n}', source)
+          if count != 1:
+              raise RuntimeError('Expected exactly one RustDesk update check function')
+          path.write_text(patched, encoding='utf-8')
+          PY
 
       # - name: run as admin
       #   continue-on-error: true
