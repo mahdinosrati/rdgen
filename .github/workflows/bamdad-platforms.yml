@@ -4,7 +4,7 @@ name: BamdadDesk 2 Apple and Android
     inputs:
       platform:
         type: choice
-        options: [all, apple, ios, macos, android]
+        options: [all, apple, ios, macos, android, x86-test]
         default: all
 permissions:
   contents: read
@@ -399,7 +399,7 @@ jobs:
         path: BamdadDesk-${{ env.VERSION }}-${{ matrix.job.arch }}.dmg
         if-no-files-found: error
   android:
-    if: inputs.platform == 'all' || inputs.platform == 'android'
+    if: inputs.platform == 'all' || inputs.platform == 'android' || inputs.platform == 'x86-test'
     needs:
     - generate-bridge
     name: build rustdesk android apk ${{ matrix.job.target }}
@@ -407,6 +407,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        exclude:
+        - job:
+            arch: ${{ inputs.platform == 'x86-test' && 'aarch64' || 'i686' }}
+        - job:
+            arch: ${{ inputs.platform == 'x86-test' && 'x86_64' || 'i686' }}
         job:
         - arch: aarch64
           abi: arm64-v8a
@@ -417,10 +422,10 @@ jobs:
           suffix: ''
         - arch: i686
           abi: x86
-          label: x86
+          label: x86-debug
           target: i686-linux-android
           os: ubuntu-24.04
-          reltype: release
+          reltype: debug
           suffix: ''
         - arch: x86_64
           abi: x86_64
@@ -487,11 +492,17 @@ jobs:
         sparse-checkout: .github/scripts
     - name: Apply BamdadDesk configuration
       env:
-        SIGNED_CONFIG: ${{ secrets.BAMDAD_CONFIG }}
+        SIGNED_CONFIG: ${{ matrix.job.arch != 'i686' && secrets.BAMDAD_CONFIG || secrets.BAMDAD_X86_TEST }}
       run: |-
         test -n "$SIGNED_CONFIG"
         printf %s "$SIGNED_CONFIG" > src/bamdad.cfg
         python3 rdgen/.github/scripts/bamdad.py mobile "$VERSION"
+    - name: Isolate x86 test client
+      if: matrix.job.arch == 'i686'
+      run: |
+        sed -i 's|51gzKsdemxQ75d3C79FOVhb7gHOTSXNIGJ+CpS3JH9Q=|PKAGe+8SvWSAbQ/MH4LxI2B3vUeS54B9Q4iNUQZxsMw=|' src/common.rs
+        sed -i 's/applicationId "com.mahdinosrati.bamdaddesk"/applicationId "com.mahdinosrati.bamdaddesk.test"/' flutter/android/app/build.gradle
+        sed -i 's/android:label="BamdadDesk"/android:label="BamdadDesk Test"/' flutter/android/app/src/main/AndroidManifest.xml
     - name: Check JNI natives are in ffi.FFI
       shell: bash
       run: |
@@ -648,7 +659,14 @@ jobs:
         popd
         mkdir -p signed-apk; pushd signed-apk
         mv ../rustdesk-${{ env.VERSION }}-${{ matrix.job.arch }}${{ matrix.job.suffix }}.apk .
+    - name: Verify debug APK
+      if: matrix.job.arch == 'i686'
+      run: |
+        unzip -Z1 signed-apk/*.apk | grep -Fx lib/x86/libflutter.so
+        unzip -Z1 signed-apk/*.apk | grep -Fx lib/x86/librustdesk.so
+        mv signed-apk/*.apk BamdadDesk-${{ env.VERSION }}-x86-debug.apk
     - name: Sign and verify APK
+      if: matrix.job.arch != 'i686'
       env:
         STORE: ${{ secrets.BAMDAD_ANDROID_STORE }}
         PASS: ${{ secrets.BAMDAD_ANDROID_PASS }}
