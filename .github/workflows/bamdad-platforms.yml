@@ -251,7 +251,7 @@ jobs:
       matrix:
         job:
         - target: aarch64-apple-darwin
-          os: macos-26
+          os: macos-26-intel
           extra-build-args: --screencapturekit
           extra-cargo-features: ',screencapturekit'
           arch: aarch64
@@ -350,6 +350,7 @@ jobs:
       run: |
         if ! $VCPKG_ROOT/vcpkg \
           install \
+          --triplet arm64-osx \
           --x-install-root="$VCPKG_ROOT/installed"; then
           find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
             echo "$_1:"
@@ -380,9 +381,20 @@ jobs:
           sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
           echo "MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS_VERSION}" >> "$GITHUB_ENV"
         fi
+        export CARGO_BUILD_TARGET=aarch64-apple-darwin
+        mkdir -p target/aarch64-apple-darwin/release
+        ln -s aarch64-apple-darwin/release target/release
+        sed -i '' "s/^    mac_arch = .*/    mac_arch = 'arm64'/" build.py
         ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
     - name: Package macOS
       run: |-
+        app=flutter/build/macos/Build/Products/Release/RustDesk.app
+        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
+        for file in "$app/Contents/MacOS/RustDesk" "$app/Contents/MacOS/service" "$app/Contents/Frameworks/App.framework/App"; do
+          lipo -archs "$file"
+          lipo -verify_arch arm64 "$file"
+        done
+        find "$app" -name '*.dylib' -type f -print0 | while IFS= read -r -d '' f; do lipo -verify_arch arm64 "$f"; done
         mkdir package
         mv flutter/build/macos/Build/Products/Release/RustDesk.app package/BamdadDesk.app
         ln -s /Applications package/Applications
