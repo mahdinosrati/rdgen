@@ -382,8 +382,15 @@ jobs:
           echo "MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS_VERSION}" >> "$GITHUB_ENV"
         fi
         export CARGO_BUILD_TARGET=aarch64-apple-darwin
-        mkdir -p target/aarch64-apple-darwin/release
-        ln -s aarch64-apple-darwin/release target/release
+        mkdir -p target/release
+        python3 - <<'PY'
+        from pathlib import Path
+        p = Path("build.py")
+        t = p.read_text()
+        marker = "    # copy dylib"
+        assert t.count(marker) == 1
+        p.write_text(t.replace(marker, '    system2("cp target/aarch64-apple-darwin/release/liblibrustdesk.dylib target/aarch64-apple-darwin/release/service target/release/")\n' + marker))
+        PY
         sed -i '' "s/^    mac_arch = .*/    mac_arch = 'arm64'/" build.py
         ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
     - name: Package macOS
