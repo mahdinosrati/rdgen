@@ -51,6 +51,21 @@ section(rust, "    let (request, url) =\n        hbb_common::version_check_reque
 for _ in range(2):
     edit(rust, "client.post(&url).json(&request)", 'client.get(&url).header("User-Agent", "BamdadDesk")')
 edit("flutter/lib/common.dart", "void checkUpdate() {\n  if (!isWeb) {\n    if (!bind.isCustomClient()) {", "void checkUpdate() {\n  if (!isWeb) {\n    {")
+edit("flutter/lib/common.dart", "Widget loadLogo() => const _Logo();", """Widget loadLogo() => const Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _Logo(),
+        Padding(
+          padding: EdgeInsets.fromLTRB(12, 6, 12, 8),
+          child: Text(
+            'گروه فناوری اطلاعات بامداد خوارزمی',
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.rtl,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );""")
 home = "flutter/lib/desktop/pages/desktop_home_page.dart"
 section(home, "    if (!bind.isCustomClient() &&\n        updateUrl.", "    if (systemError.isNotEmpty)", '''    if (!isCardClosed && updateUrl.startsWith('https://github.com/mahdinosrati/BamdadDesk/releases/tag/')) {
       final installed = (isWindows || isMacOS) && bind.mainIsInstalled();
