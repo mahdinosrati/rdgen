@@ -250,14 +250,8 @@ jobs:
       fail-fast: false
       matrix:
         job:
-        - target: x86_64-apple-darwin
-          os: macos-26-intel
-          extra-build-args: ''
-          extra-cargo-features: ''
-          arch: x86_64
-          vcpkg-triplet: x64-osx
         - target: aarch64-apple-darwin
-          os: macos-15
+          os: macos-26-intel
           extra-build-args: --screencapturekit
           extra-cargo-features: ',screencapturekit'
           arch: aarch64
@@ -354,8 +348,19 @@ jobs:
       env:
         VCPKG_BINARY_SOURCES: ${{ steps.vcpkg-cache.outputs.binary-sources || 'clear' }}
       run: |
+        python3 - <<'PY'
+        import json
+        from pathlib import Path
+        p = Path('vcpkg.json')
+        manifest = json.loads(p.read_text())
+        for dep in manifest['dependencies']:
+            if isinstance(dep, dict) and dep.get('name') == 'ffmpeg' and dep.get('host'):
+                dep['host'] = False
+        p.write_text(json.dumps(manifest))
+        PY
         if ! $VCPKG_ROOT/vcpkg \
           install \
+          --triplet arm64-osx \
           --x-install-root="$VCPKG_ROOT/installed"; then
           find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
             echo "$_1:"
@@ -386,9 +391,28 @@ jobs:
           sed -i -e "s/MACOSX_DEPLOYMENT_TARGET = [0-9]*.[0-9]*;/MACOSX_DEPLOYMENT_TARGET = ${MIN_MACOS_VERSION};/" flutter/macos/Runner.xcodeproj/project.pbxproj
           echo "MACOSX_DEPLOYMENT_TARGET=${MIN_MACOS_VERSION}" >> "$GITHUB_ENV"
         fi
+        test -f "$VCPKG_ROOT/installed/arm64-osx/include/libavutil/attributes.h"
+        export CARGO_BUILD_TARGET=aarch64-apple-darwin
+        mkdir -p target/release
+        python3 - <<'PY'
+        from pathlib import Path
+        p = Path("build.py")
+        t = p.read_text()
+        marker = "    # copy dylib"
+        assert t.count(marker) == 1
+        p.write_text(t.replace(marker, '    system2("cp target/aarch64-apple-darwin/release/liblibrustdesk.dylib target/aarch64-apple-darwin/release/service target/release/")\n' + marker))
+        PY
+        sed -i '' "s/^    mac_arch = .*/    mac_arch = 'arm64'/" build.py
         ./build.py --flutter --hwcodec --unix-file-copy-paste ${{ matrix.job.extra-build-args }}
     - name: Package macOS
       run: |-
+        app=flutter/build/macos/Build/Products/Release/RustDesk.app
+        test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
+        for file in "$app/Contents/MacOS/RustDesk" "$app/Contents/MacOS/service" "$app/Contents/Frameworks/App.framework/App"; do
+          lipo -archs "$file"
+          lipo -verify_arch arm64 "$file"
+        done
+        find "$app" -name '*.dylib' -type f -print0 | while IFS= read -r -d '' f; do lipo -verify_arch arm64 "$f"; done
         mkdir package
         mv flutter/build/macos/Build/Products/Release/RustDesk.app package/BamdadDesk.app
         ln -s /Applications package/Applications
