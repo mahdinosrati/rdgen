@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 import sys
 
 
@@ -51,17 +52,32 @@ section(rust, "    let (request, url) =\n        hbb_common::version_check_reque
 for _ in range(2):
     edit(rust, "client.post(&url).json(&request)", 'client.get(&url).header("User-Agent", "BamdadDesk")')
 edit("flutter/lib/common.dart", "void checkUpdate() {\n  if (!isWeb) {\n    if (!bind.isCustomClient()) {", "void checkUpdate() {\n  if (!isWeb) {\n    {")
+assets = Path(__file__).with_name("bamdad-assets")
+for name in ("Dastkhat-Regular.ttf", "Dastkhat-OFL.txt"):
+    shutil.copyfile(assets / name, Path("flutter/assets") / name)
+edit("flutter/pubspec.yaml", "    - family: GestureIcons", """    - family: Dastkhat
+      fonts:
+        - asset: assets/Dastkhat-Regular.ttf
+    - family: GestureIcons""")
+if sys.argv[1] == "mobile":
+    for icon in assets.glob("mipmap-*/*.png"):
+        shutil.copyfile(icon, Path("flutter/android/app/src/main/res") / icon.parent.name / icon.name)
+
 edit("flutter/lib/common.dart", "Widget loadLogo() => const _Logo();", """Widget loadLogo() => const Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _Logo(),
         Padding(
           padding: EdgeInsets.fromLTRB(12, 6, 12, 8),
-          child: Text(
-            'واحد فناوری اطلاعات بامداد خوارزمی',
-            textAlign: TextAlign.center,
-            textDirection: TextDirection.rtl,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'واحد فناوری اطلاعات بامداد خوارزمی',
+              textDirection: TextDirection.rtl,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(fontFamily: 'Dastkhat', fontSize: 12),
+            ),
           ),
         ),
       ],
