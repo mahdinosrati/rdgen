@@ -410,9 +410,9 @@ jobs:
         test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
         for file in "$app/Contents/MacOS/RustDesk" "$app/Contents/MacOS/service" "$app/Contents/Frameworks/App.framework/App"; do
           lipo -archs "$file"
-          lipo -verify_arch arm64 "$file"
+          lipo "$file" -verify_arch arm64
         done
-        find "$app" -name '*.dylib' -type f -print0 | while IFS= read -r -d '' f; do lipo -verify_arch arm64 "$f"; done
+        find "$app" -name '*.dylib' -type f -print0 | while IFS= read -r -d '' f; do lipo "$f" -verify_arch arm64; done
         mkdir package
         mv flutter/build/macos/Build/Products/Release/RustDesk.app package/BamdadDesk.app
         ln -s /Applications package/Applications
