@@ -58,7 +58,7 @@ edit("flutter/lib/common.dart", "Widget loadLogo() => const _Logo();", """Widget
         Padding(
           padding: EdgeInsets.fromLTRB(12, 6, 12, 8),
           child: Text(
-            'گروه فناوری اطلاعات بامداد خوارزمی',
+            'واحد فناوری اطلاعات بامداد خوارزمی',
             textAlign: TextAlign.center,
             textDirection: TextDirection.rtl,
             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
